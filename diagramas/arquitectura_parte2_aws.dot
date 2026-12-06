@@ -1,0 +1,50 @@
+digraph P2 {
+  graph [rankdir=LR, fontname="Helvetica", nodesep=0.35, ranksep=0.45, labelloc=t, fontsize=18, newrank=true,
+         label=<<B>Datalake alternativo en AWS</B><BR/><FONT POINT-SIZE="12">Lahman Baseball Database · tablas Apache Iceberg · modelo OBT</FONT><BR/> >];
+  node [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="white", color="#555555", margin="0.14,0.07"];
+  edge [color="#666666", fontname="Helvetica", fontsize=9, fontcolor="#444444"];
+
+  src [label=<<B>SABR</B><BR/><FONT POINT-SIZE="9">Lahman en CSV<BR/>edición anual</FONT>>, fillcolor="#f2f2f2"];
+
+  subgraph cluster_orq {
+    label=<<B>Orquestación</B>>; style="rounded,dashed"; color="#999999";
+    sched [label=<<B>EventBridge Scheduler</B><BR/><FONT POINT-SIZE="9">inicio anual</FONT>>, color="#e88a00"];
+    sfn   [label=<<B>Step Functions</B><BR/><FONT POINT-SIZE="9">encadena los pasos<BR/>con reintentos</FONT>>, color="#e88a00"];
+  }
+
+  lambda [label=<<B>AWS Lambda</B><BR/><FONT POINT-SIZE="9">descarga el zip<BR/>y guarda los CSV</FONT>>, color="#e88a00"];
+
+  subgraph cluster_s3 {
+    label=<<B>Amazon S3</B>>; style="rounded,filled"; fillcolor="#eef3f8"; color="#1f4e79";
+    node [shape=cylinder, style="filled", fontcolor="white", color="#1f4e79", fillcolor="#1f4e79"];
+    raw   [label=<<B>raw/</B><BR/><FONT POINT-SIZE="9">CSV originales<BR/>por edición</FONT>>, fillcolor="#8c6d3f", color="#8c6d3f"];
+    clean [label=<<B>clean/</B><BR/><FONT POINT-SIZE="9">tablas Iceberg<BR/>limpias</FONT>>];
+    obt   [label=<<B>obt/</B><BR/><FONT POINT-SIZE="9">obt_player_season<BR/>(Iceberg)</FONT>>, fillcolor="#b8860b", color="#b8860b"];
+    {rank=same; raw; clean; obt;}
+  }
+
+  glue1 [label=<<B>AWS Glue (Spark)</B><BR/><FONT POINT-SIZE="9">tipos, nulos, MERGE</FONT>>, fillcolor="#e8f0f8", color="#1f4e79"];
+  glue2 [label=<<B>AWS Glue (Spark)</B><BR/><FONT POINT-SIZE="9">agrega por jugador y<BR/>temporada, calcula edad</FONT>>, fillcolor="#e8f0f8", color="#1f4e79"];
+  cat   [label=<<B>Glue Data Catalog</B><BR/><FONT POINT-SIZE="9">definición de las tablas</FONT>>, color="#777777"];
+
+  athena [label=<<B>Amazon Athena</B><BR/><FONT POINT-SIZE="9">SQL sobre Iceberg</FONT>>, color="#2e7d32"];
+  quick  [label=<<B>AWS Quick Sight</B><BR/><FONT POINT-SIZE="9">dashboard</FONT>>, color="#2e7d32"];
+
+  inv [label="Investigadores\nde SABR", style="rounded"];
+  ops [label="Áreas de operaciones\nde equipos", style="rounded"];
+
+  sched -> sfn;
+  src -> lambda [label=" HTTP"];
+  lambda -> raw;
+  raw -> glue1 -> clean -> glue2 -> obt;
+  sfn -> lambda [style=dashed, label=" 1"];
+  sfn -> glue1 [style=dashed, label=" 2"];
+  sfn -> glue2 [style=dashed, label=" 3"];
+  clean -> cat [style=dotted, arrowhead=none];
+  obt -> cat [style=dotted, arrowhead=none];
+  obt -> athena;
+  athena -> cat [style=dotted, arrowhead=none];
+  athena -> quick;
+  athena -> inv;
+  quick -> ops;
+}

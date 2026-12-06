@@ -1,0 +1,46 @@
+digraph A {
+  graph [rankdir=TB, fontname="Helvetica", nodesep=0.3, ranksep=0.45, labelloc=t, fontsize=18,
+         label=<<B>Arquitectura del datalake</B><BR/><FONT POINT-SIZE="12">Cada herramienta lee de una zona de HDFS y escribe en la siguiente</FONT>>];
+  node [fontname="Helvetica", fontsize=12, shape=box, style="rounded,filled", fillcolor="white", color="#555555", margin="0.18,0.08"];
+  edge [color="#555555", fontname="Helvetica", fontsize=10, fontcolor="#444444"];
+
+  github [label=<<B>GitHub</B><BR/><FONT POINT-SIZE="10">11 CSV de Lahman (SABR)</FONT>>, fillcolor="#eeeeee"];
+  nifi   [label=<<B>Apache NiFi</B><BR/><FONT POINT-SIZE="10">ingesta por HTTP (InvokeHTTP → PutHDFS)</FONT>>];
+  spark1 [label=<<B>Spark</B> · 01_eda_refinamiento<BR/><FONT POINT-SIZE="10">exploración, tipos, limpieza</FONT>>];
+  spark2 [label=<<B>Spark</B> · 02_modelado<BR/><FONT POINT-SIZE="10">diagrama estrella</FONT>>];
+  hive   [label=<<B>Apache Hive</B> (Hue)<BR/><FONT POINT-SIZE="10">esquema lahman_dw: 12 tablas externas</FONT>>];
+  spark3 [label=<<B>Spark</B> · 03_preguntas<BR/><FONT POINT-SIZE="10">Spark SQL sobre las tablas de Hive</FONT>>];
+  pandas [label=<<B>pandas + visualización</B><BR/><FONT POINT-SIZE="10">preguntas 1, 2 y 5</FONT>>, fillcolor="#e8f0f8", color="#1f4e79"];
+  hive2  [label=<<B>Apache Hive</B><BR/><FONT POINT-SIZE="10">tablas externas de resultados</FONT>>];
+  superset [label=<<B>Apache Superset</B><BR/><FONT POINT-SIZE="10">dashboard, preguntas 3 y 4</FONT>>, fillcolor="#e8f0f8", color="#1f4e79"];
+
+  subgraph cluster_hdfs {
+    label=<<B>HDFS · /datalake/&lt;zona&gt;/lahman/</B>>; fontsize=13; style="rounded,filled"; fillcolor="#f4f7fa"; color="#1f4e79";
+    node [shape=cylinder, style="filled", fillcolor="#1f4e79", fontcolor="white", color="#1f4e79"];
+    lnd [label=<<B>lnd</B><BR/><FONT POINT-SIZE="10">CSV tal como llegan</FONT>>];
+    rfn [label=<<B>rfn</B><BR/><FONT POINT-SIZE="10">Parquet refinado</FONT>>];
+    mdl [label=<<B>mdl</B><BR/><FONT POINT-SIZE="10">Parquet del modelo</FONT>>];
+    anl [label=<<B>anl</B><BR/><FONT POINT-SIZE="10">Parquet de resultados</FONT>>];
+    {rank=same; lnd; rfn; mdl; anl;}
+    lnd -> rfn -> mdl -> anl [style=invis];
+  }
+
+  github -> nifi;
+  nifi -> lnd [label=" escribe"];
+  lnd -> spark1 [label=" lee"];
+  spark1 -> rfn [label=" escribe"];
+  rfn -> spark2 [label=" lee"];
+  spark2 -> mdl [label=" escribe"];
+  mdl -> hive [label=" LOCATION", style=dashed];
+  hive -> spark3 [label=" metastore"];
+  spark3 -> pandas;
+  anl -> spark3 [dir=back, label=" escribe"];
+  anl -> hive2 [label=" LOCATION", style=dashed];
+  hive2 -> superset [label=" HiveServer2"];
+
+  {rank=same; nifi; spark1; spark2;}
+  {rank=same; hive; spark3; hive2;}
+  {rank=same; pandas; superset;}
+  hive -> spark3 -> hive2 [style=invis];
+  mdl -> hive [style=invis, weight=10];
+}
